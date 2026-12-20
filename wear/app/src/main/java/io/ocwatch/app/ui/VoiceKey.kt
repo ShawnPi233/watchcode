@@ -220,20 +220,24 @@ internal fun VoiceKey(v: Dictation, modifier: Modifier, disabled: Boolean, api: 
         v.active -> tr("Recognizing", "正在识别")
         else -> tr("Start voice input", "开始语音输入")
     }
+    val restore by rememberUpdatedState(rollback)
+    val cancelRecording: () -> Unit = remember(v) {
+        {
+            if (v.active && !v.discard) {
+                v.discard = true
+                v.finish = true
+                v.job?.cancel()
+                restore()
+                v.hint = VoiceHint.Cancelled
+            }
+        }
+    }
     Box(modifier.size(48.dp).clip(CircleShape)
         .semantics { contentDescription = label }
         .combinedClickable(
             enabled = !disabled,
             onLongClickLabel = tr("Cancel recording", "取消录音"),
-            onLongClick = if (!v.active) null else ({
-                if (!v.discard) {
-                    v.discard = true
-                    v.finish = true
-                    v.job?.cancel()
-                    rollback()
-                    v.hint = VoiceHint.Cancelled
-                }
-            }),
+            onLongClick = if (v.active) cancelRecording else null,
         ) {
             when {
                 v.recording -> v.finish = true
