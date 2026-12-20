@@ -1,6 +1,8 @@
-<img src="design/icon.svg" width="72" alt="OpenCode Watch">
+<img src="design/watchcode.svg" width="104" alt="WatchCode">
 
 # WatchCode
+
+**简体中文** · [English](README.en.md) · [Agent 安装指南](AGENTS.md)
 
 用 Wear OS 手表给电脑上的 OpenCode 写消息：语音识别在自己的电脑上完成，结果先进入草稿，确认后再发送。
 
@@ -38,7 +40,7 @@ APK=$(find wear/app/build -name 'app-armeabi-v7a-debug.apk' -print -quit)
 adb install -t -r "$APK"
 ```
 
-按手表 ABI 调整命令。debug 包名 `io.ocwatch.app.voice`，与原版共存。首次配对后授予麦克风权限，点麦克风开始和停止录音。不要用上游 release 包替代此构建。
+按手表 ABI 调整命令。debug 包名 `io.ocwatch.app.voice`，与原版共存。首次配对后授予麦克风权限，点麦克风开始录音。短按停止键保留转写，长按取消本轮录音并恢复录音前的草稿和选区。等待识别时也可长按取消。不要用上游 release 包替代此构建。
 
 ## 维护
 

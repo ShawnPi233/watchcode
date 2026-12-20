@@ -1,0 +1,46 @@
+<img src="design/watchcode.svg" width="104" alt="WatchCode">
+
+# WatchCode
+
+[简体中文](README.md) · **English** · [Agent installation guide](AGENTS.md)
+
+Dictate messages to OpenCode from a Wear OS watch. Your paired computer transcribes the audio. Review the draft and send it when ready.
+
+WatchCode is an independent source fork of [wjxssb/watch · OpenCode Watch v1.6.15](https://github.com/wjxssb/watch/tree/v1.6.15). See the [upstream documentation](UPSTREAM.md) and [GPL-3.0 license](LICENSE).
+
+## On the watch
+
+- Tap the microphone to start. Tap stop to keep the transcript. **Hold stop to cancel** and restore the previous draft and selection, including text replaced by earlier chunks. You can also hold while the final result is pending.
+- Select text with a long press, adjust either handle, then cut, type or dictate a replacement. Scroll to read full screen; tap to restore controls. Rotary scrolling and haptic feedback are supported.
+- The active model and thinking level appear first. New controls include English and Chinese labels, a speech speed indicator and confirmation before clearing text.
+
+## Install
+
+Use a Linux host with Bun, a running OpenCode service, Tailscale and a Wear OS watch. Review the [installation notes](docs/INSTALL.md) before installing user services.
+
+```bash
+git clone https://github.com/ShawnPi233/watchcode.git
+cd watchcode
+scripts/install-pc.sh --check
+scripts/install-pc.sh --no-games
+# Optional voice input: download models and Python packages on the host
+scripts/install-asr.sh
+```
+
+[ASR downloads and checks](docs/ASR.md). The repository excludes weights, APKs and personal configuration. The gateway loads Qwen3-ASR INT8 and Silero VAD on demand via sherpa-onnx. Overlapping chunks reduce boundary errors; quiet speech, noise and sleep interruptions can still affect results.
+
+### Watch build
+
+Follow [the toolchain and build steps](docs/INSTALL.md#7-从源码构建) for Android SDK/NDK, Go, gomobile, `tsnode.aar` and Moonlight. Adjust the ABI to your watch.
+
+```bash
+(cd wear && ./gradlew :app:assembleDebug -Pandroid.injected.build.abi=armeabi-v7a)
+APK=$(find wear/app/build -name 'app-armeabi-v7a-debug.apk' -print -quit)
+adb install -t -r "$APK"
+```
+
+Pair the debug app (`io.ocwatch.app.voice`) and grant microphone access. It can coexist with upstream's release build.
+
+## Maintenance
+
+[Regression notes](docs/WATCH-RETROSPECTIVE.zh-CN.md) · [Upstream tests](UPSTREAM.md). Enable the 1 MiB file guard with `git config core.hooksPath .githooks`. Keep credentials, recordings, models and build outputs local.

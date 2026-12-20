@@ -8,7 +8,7 @@ import android.media.MediaRecorder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalView
 
 internal sealed interface VoiceHint {
     data object None : VoiceHint
+    data object Cancelled : VoiceHint
     data object Recording : VoiceHint
     data class Elapsed(val seconds: Int) : VoiceHint
     data object BacklogStopped : VoiceHint
@@ -50,8 +51,9 @@ internal sealed interface VoiceHint {
 
     fun text(lang: String): String = when (this) {
         None -> ""
-        Recording -> tr(lang, "Recording · tap to stop", "录音中 · 再点结束")
-        is Elapsed -> tr(lang, "Recording %02d:%02d · tap to stop", "录音 %02d:%02d · 点停").format(seconds / 60, seconds % 60)
+        Cancelled -> tr(lang, "Recording cancelled", "已取消录音")
+        Recording -> tr(lang, "Tap stop · hold cancel", "点停 · 长按取消")
+        is Elapsed -> tr(lang, "%02d:%02d · Hold to cancel", "%02d:%02d · 长按取消").format(seconds / 60, seconds % 60)
         BacklogStopped -> tr(lang, "Recognition behind; stopped", "识别积压，已停录")
         Tail -> tr(lang, "Finishing the last part…", "正在整理尾段…")
         BacklogDone -> tr(lang, "Backlog processed, please record again", "积压已处理，请重新录音")
@@ -83,6 +85,7 @@ internal class Dictation {
     /** Units recognised from this dictation and how long the microphone listened, for the speed badge. */
     var spokenChars by mutableStateOf(0)
     var speakingMs by mutableStateOf(0L)
+    var discard = false
     var job: Job? = null
     @Volatile var finish = false
 }
@@ -120,7 +123,7 @@ private suspend fun capture(v: Dictation, parts: Channel<SpeechPart>) = withCont
 private class BacklogFull(val last: SpeechPart) : Exception()
 
 @Composable
-internal fun VoiceKey(v: Dictation, modifier: Modifier, disabled: Boolean, api: Api, onBegin: () -> Unit = {}, insert: (String) -> Unit) {
+internal fun VoiceKey(v: Dictation, modifier: Modifier, disabled: Boolean, api: Api, onBegin: () -> Unit, rollback: () -> Unit, insert: (String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val owner = LocalLifecycleOwner.current
@@ -140,6 +143,9 @@ internal fun VoiceKey(v: Dictation, modifier: Modifier, disabled: Boolean, api: 
     }
     fun begin() {
         if (disabled || v.active || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        val previousUnits = v.spokenChars
+        val previousMs = v.speakingMs
+        v.discard = false
         onBegin()
         v.job = scope.launch {
             v.active = true
@@ -192,6 +198,11 @@ internal fun VoiceKey(v: Dictation, modifier: Modifier, disabled: Boolean, api: 
                 v.hint = VoiceHint.CaptureInterrupted
             } finally {
                 v.recording = false
+                if (v.discard) {
+                    v.hint = VoiceHint.Cancelled
+                    v.spokenChars = previousUnits
+                    v.speakingMs = previousMs
+                }
                 v.active = false
             }
         }
@@ -211,9 +222,22 @@ internal fun VoiceKey(v: Dictation, modifier: Modifier, disabled: Boolean, api: 
     }
     Box(modifier.size(48.dp).clip(CircleShape)
         .semantics { contentDescription = label }
-        .clickable(enabled = !disabled && (!v.active || v.recording)) {
+        .combinedClickable(
+            enabled = !disabled,
+            onLongClickLabel = tr("Cancel recording", "取消录音"),
+            onLongClick = if (!v.active) null else ({
+                if (!v.discard) {
+                    v.discard = true
+                    v.finish = true
+                    v.job?.cancel()
+                    rollback()
+                    v.hint = VoiceHint.Cancelled
+                }
+            }),
+        ) {
             when {
                 v.recording -> v.finish = true
+                v.active -> Unit
                 ctx.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED -> begin()
                 else -> ask.launch(permission)
             }

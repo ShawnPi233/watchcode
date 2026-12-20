@@ -431,6 +431,7 @@ fun ComposeScreen(args: ComposeArgs) {
         editor = value
         d.text = value.text
     }
+    var beforeVoice by remember(d) { mutableStateOf<TextFieldValue?>(null) }
     var voiceTarget by remember(d) { mutableStateOf<TextFieldValue?>(null) }
     fun replaceSelection(words: String) {
         val range = editor.selection
@@ -655,7 +656,16 @@ fun ComposeScreen(args: ComposeArgs) {
                         closeKeyboard()
                         clearing = true
                     }
-                    VoiceKey(voice, Modifier.size(key), sending, store.api, onBegin = { voiceTarget = editor }) { words ->
+                    VoiceKey(voice, Modifier.size(key), sending, store.api, onBegin = {
+                        beforeVoice = editor
+                        voiceTarget = editor
+                    }, rollback = {
+                        if (voiceTarget?.text == d.text && !args.sent && !args.sending) {
+                            beforeVoice?.let { edit(it) }
+                        }
+                        voiceTarget = null
+                        beforeVoice = null
+                    }) { words ->
                         if (args.onScreen && !args.sent && !args.sending && words.isNotBlank() && voiceTarget?.text == editor.text) {
                             editor = voiceTarget ?: editor
                             val prev = editor.text.getOrNull(editor.selection.min - 1)
