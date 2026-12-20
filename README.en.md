@@ -8,6 +8,14 @@ Dictate messages to OpenCode from a Wear OS watch. Your paired computer transcri
 
 WatchCode is an independent source fork of [wjxssb/watch · OpenCode Watch v1.6.15](https://github.com/wjxssb/watch/tree/v1.6.15). See the [upstream documentation](UPSTREAM.md) and [GPL-3.0 license](LICENSE).
 
+## Voice input on the watch
+
+| Recording · hold to cancel | Review before sending | Select a word to replace |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/voice-record.png" width="230" alt="Recording · hold to cancel"> | <img src="docs/screenshots/voice-draft.png" width="230" alt="Review before sending"> | <img src="docs/screenshots/voice-select.png" width="230" alt="Select a word to replace"> |
+
+These watch screenshots use the prefilled sample `Review the login tests.` Select `login`, then tap the microphone and dictate a replacement.
+
 ## On the watch
 
 - Tap the microphone to start. Tap stop to keep the transcript. **Hold stop to cancel** and restore the previous draft and selection, including text replaced by earlier chunks. You can also hold while the final result is pending.

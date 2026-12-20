@@ -8,6 +8,14 @@
 
 本项目是 [wjxssb/watch · OpenCode Watch v1.6.15](https://github.com/wjxssb/watch/tree/v1.6.15) 的独立源码 fork，保留上游版权、[原始说明](UPSTREAM.md) 和 [GPL-3.0 许可证](LICENSE)。本仓库维护语音输入与手表交互改动。
 
+## 手表上的语音输入
+
+| 录音中 · 长按取消 | 检查草稿 · 确认后发送 | 选中单词 · 语音替换 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/voice-record.png" width="230" alt="录音中 · 长按取消"> | <img src="docs/screenshots/voice-draft.png" width="230" alt="检查草稿 · 确认后发送"> | <img src="docs/screenshots/voice-select.png" width="230" alt="选中单词 · 语音替换"> |
+
+真机截图使用预填测试句 `Review the login tests.`。选中 `login` 后，点麦克风说出新词即可替换。
+
 ## 改动
 
 - 手表分段录音，电脑端 sherpa-onnx + Qwen3-ASR INT8 和 Silero VAD，强制切段时重叠去重。模型按需加载，空闲卸载。
