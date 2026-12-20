@@ -154,6 +154,17 @@ class App : Application() {
         link.applyTarget()
     }
 
+    /**
+     * Straight to another machine on the same link: what was read from the old PC is dropped (its sessions, windows
+     * and terminals are not this one's), then the target moves. The gate pairs with it if it has not seen this watch.
+     */
+    fun switchTarget(host: String, name: String) {
+        store.reset()
+        setTarget(host, name)
+        // The old link's reader was cancelled with the reset: this one starts at once (it waits for the path itself).
+        store.connect()
+    }
+
     fun forgetTarget() {
         store.reset()
         prefs.forgetTarget()

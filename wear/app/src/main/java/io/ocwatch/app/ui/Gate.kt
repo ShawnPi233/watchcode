@@ -39,6 +39,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.ocwatch.app.App
 import io.ocwatch.app.net.NodeState
+import io.ocwatch.app.net.Peer
 import io.ocwatch.app.net.get
 import io.ocwatch.app.net.jsonOf
 import io.ocwatch.app.net.long
@@ -67,7 +68,7 @@ fun Gate(app: App, content: @Composable () -> Unit) {
     when {
         options -> ConnectionOptions(app) { options = false }
         ui.mode == "tailscale" && node.phase != "running" -> TailscaleScreen(app, node) { options = true }
-        ui.targetHost.isEmpty() -> if (ui.mode == "tailscale") HostPicker(app, node) { options = true } else DirectHost(app) { options = true }
+        ui.targetHost.isEmpty() -> if (ui.mode == "tailscale") HostPicker(app, node, onOptions = { options = true }) else DirectHost(app) { options = true }
         !paired -> PairScreen(app, onPaired = { paired = true }, onOptions = { options = true })
         else -> content()
     }
@@ -127,7 +128,7 @@ private fun TailscaleScreen(app: App, node: NodeState, onOptions: () -> Unit) {
 }
 
 @Composable
-private fun HostPicker(app: App, node: NodeState, onOptions: () -> Unit) {
+private fun HostPicker(app: App, node: NodeState, onOptions: () -> Unit, onPicked: (Peer) -> Unit = {}) {
     val probes = remember { mutableStateMapOf<String, Boolean?>() }
     LaunchedEffect(node.peers) {
         for (p in node.peers.filter { it.online && it.ip !in probes }) {
@@ -140,7 +141,7 @@ private fun HostPicker(app: App, node: NodeState, onOptions: () -> Unit) {
         val online = node.peers.filter { it.online }
         if (online.isNotEmpty() && online.all { probes[it.ip] != null }) {
             val hits = online.filter { probes[it.ip] == true }
-            if (hits.size == 1) app.setTarget(hits[0].ip, hits[0].name)
+            if (hits.size == 1) { app.setTarget(hits[0].ip, hits[0].name); onPicked(hits[0]) }
         }
     }
     ListScreen { ctx ->
@@ -162,7 +163,7 @@ private fun HostPicker(app: App, node: NodeState, onOptions: () -> Unit) {
                 enabled = p.online && state == true,
                 trailingIcon = if (state == true) Ic.Forward else null,
                 modifier = morph(ctx.spec),
-            ) { app.setTarget(p.ip, p.name) }
+            ) { app.setTarget(p.ip, p.name); onPicked(p) }
         }
         item { Item("Other ways", icon = Ic.Sliders, tint = T.c.muted, modifier = morph(ctx.spec), onClick = onOptions) }
     }
@@ -279,8 +280,9 @@ private fun ConnectionOptions(app: App, onClose: () -> Unit) {
                 app.switchMode("direct"); onClose()
             }
         }
-        if (app.ui.targetHost.isNotEmpty()) item {
-            Item("Another PC", sub = app.ui.targetName, icon = Ic.Computer, tint = T.c.muted, modifier = morph(ctx.spec)) { app.forgetTarget(); onClose() }
+        // Not a bare forget any more: the machines on the tailnet are listed to pick from (as the workbench offers).
+        item {
+            Item("Another PC", sub = app.ui.targetName.ifEmpty { "Pick a machine" }, icon = Ic.Computer, tint = T.c.muted, modifier = morph(ctx.spec)) { app.forgetTarget(); onClose() }
         }
         if (app.ui.mode == "tailscale" && node.phase == "running") item {
             Item("Sign out of Tailscale", icon = Ic.Power, tint = T.c.red, modifier = morph(ctx.spec)) { scope.launch { app.link.logout() }; onClose() }

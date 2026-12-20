@@ -623,6 +623,8 @@ fun WorkbenchScreen(sessionId: String?) {
     // The PC's terminals belong to the side panel as much as its windows do, so they are in this one list.
     var ptys by remember { mutableStateOf<List<JsonObject>?>(null) }
     var idleMinutes by remember { mutableStateOf(0L) }
+    // What this PC can do with its own power (null: not asked yet — both buttons shown until the PC says otherwise).
+    val pcPower = rememberPcPower()
     val ptyClosing = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val ptyRefused = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     // Terminals live per project directory: ask for every directory in use, not just the default one.
@@ -764,6 +766,36 @@ fun WorkbenchScreen(sessionId: String?) {
                 (openPtys?.size ?: 0).takeIf { it > 0 }?.let { many(it, "terminal") },
             ).joinToString(" · ")
             Heading("Workbench", sub = counts.ifEmpty { shortPath(dir).ifEmpty { "~" } }, modifier = morph(ctx.spec))
+        }
+        // Which PC this workbench is, and the way to another one, right under its title: the machines on the tailnet
+        // are a tap away instead of a trip through Settings (the user, 2026-12-21: switching was too many steps).
+        item(key = "pc") {
+            Item(
+                app.ui.targetName.ifEmpty { "This PC" },
+                sub = "Another PC · tap to switch",
+                icon = Ic.Computer, tint = T.c.blue, trailingIcon = Ic.Forward, modifier = morph(ctx.spec),
+            ) { nav.go("pcs") }
+        }
+        // The PC's own power, beside the machine it belongs to: locking the screen leaves everything running, so it
+        // is one tap; shutting down is asked once more on a screen of its own (PowerOffScreen).
+        // Only what that PC said it can do: a Mac or a Linux box offers its own calls, a PC that answers nothing offers
+        // no buttons at all (an empty row of dead actions is worse than none).
+        if (pcPower?.lock == true || pcPower?.shutdown == true) item(key = "power") {
+            Row(morph(ctx.spec).fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                if (pcPower?.lock == true) {
+                    RoundAction(Ic.Lock, size = 40.dp, label = "Lock", description = "Lock the PC screen", container = T.c.green.copy(alpha = 0.22f), tint = T.c.green) { lockPc(app) }
+                }
+                if (pcPower?.shutdown == true) {
+                    RoundAction(Ic.Power, size = 40.dp, label = "Shut down", description = "Shut the PC down", container = T.c.red.copy(alpha = 0.22f), tint = T.c.red) {
+                        nav.go("powerOff", PowerAsk(app.ui.targetName.ifEmpty { "the PC" }) {
+                            store.act("Shut the PC down") {
+                                // No toast after this one: the machine goes down before any answer could be read.
+                                runCatching { app.store.api.post("/watch/power", jsonOf("action" to "shutdown")) }
+                            }
+                        })
+                    }
+                }
+            }
         }
         item(key = "acts") {
             // Everything that opens something new is here, at the top; everything already open is the list below.

@@ -575,6 +575,7 @@ fun VcsScreen() {
 @Composable
 fun SettingsScreen() {
     val app = LocalApp.current
+    val nav = LocalNav.current
     val ui = app.ui
     val node by app.link.node.collectAsState()
     var confirm by remember { mutableStateOf(false) }
@@ -601,7 +602,7 @@ fun SettingsScreen() {
         item { Section("Connect", morph(ctx.spec)) }
         item { Item("PC", sub = "${ui.targetName} · ${ui.targetHost}", icon = Ic.Computer, tint = T.c.green, modifier = morph(ctx.spec)) }
         if (ui.mode == "tailscale") item { Item("Tailscale", sub = listOf(node.user, node.ip, if (node.relay.isNotEmpty()) "Relay ${node.relay}" else "").filter { it.isNotEmpty() }.joinToString(" · "), icon = Ic.Mesh, tint = T.c.green, modifier = morph(ctx.spec)) }
-        item { Item("Another PC", icon = Ic.Refresh, tint = T.c.muted, modifier = morph(ctx.spec)) { app.forgetTarget() } }
+        item { Item("Another PC", sub = "Pick a machine", icon = Ic.Refresh, tint = T.c.muted, modifier = morph(ctx.spec)) { nav.go("pcs") } }
         item { Item(if (ui.mode == "tailscale") "Switch to direct" else "Switch to Tailscale", icon = Ic.Link, tint = T.c.muted, modifier = morph(ctx.spec)) { app.switchMode(if (ui.mode == "tailscale") "direct" else "tailscale") } }
         if (ui.mode == "tailscale") item {
             Item(if (confirm) "Tap again to sign out" else "Sign out of Tailscale", icon = Ic.Power, tint = T.c.red, titleColor = T.c.red, modifier = morph(ctx.spec)) {

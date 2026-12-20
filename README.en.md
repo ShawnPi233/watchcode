@@ -21,6 +21,24 @@ These watch screenshots use the prefilled sample `Review the login tests.` Selec
 - Tap the microphone to start. Tap stop to keep the transcript. **Hold stop to cancel** and restore the previous draft and selection, including text replaced by earlier chunks. You can also hold while the final result is pending.
 - Select text with a long press, adjust either handle, then cut, type or dictate a replacement. Scroll to read full screen; tap to restore controls. Rotary scrolling and haptic feedback are supported.
 - The active model and thinking level appear first. New controls include English and Chinese labels, a speech speed indicator and confirmation before clearing text.
+- The workbench opens on the current PC: one row lists the machines on the tailnet (each probed for its gateway) and switches to the one you pick, without a trip through Settings.
+- Below it, two buttons power that PC: lock at once, shut down after a confirmation on the watch.
+
+## The workbench's PC and power
+
+| What you want | On the watch |
+| :--- | :--- |
+| Use another PC | Workbench → "Another PC" → pick a machine ("gateway ready" ones only) |
+| Lock its screen | Workbench → "Lock" |
+| Shut it down | Workbench → "Shut down" → the confirmation page |
+
+The power buttons appear only when that PC says it can (`GET /watch/power` on the gateway):
+
+- **Windows (WSL)** uses `rundll32.exe user32.dll,LockWorkStation` and `shutdown.exe /s /t 0`. Both act on the caller's console session — the screen in front of you — and need no administrator rights.
+- **macOS** locks with `CGSession -suspend` (the system menu's Lock Screen) and shuts down through System Events' "shut down", so each app is asked to save. Grant Accessibility to the terminal that runs the gateway the first time.
+- **Linux** uses `loginctl lock-sessions` and `systemctl poweroff`; polkit decides whether the seat may.
+
+Windows deliberately gets no countdown: a `/t` above 0 turns `/f` on by itself and programs cannot ask about unsaved work. The deliberate step lives on the watch's own confirmation page.
 
 ## Install
 

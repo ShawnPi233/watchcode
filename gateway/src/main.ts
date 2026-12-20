@@ -26,6 +26,7 @@ import { animatedThumbnail, convert } from "./thumb"
 import { mediaRoute, MEDIA_DIR } from "./media"
 import { desktopRoute } from "./desktop"
 import { usageRoute } from "./usage"
+import { powerRoute } from "./power"
 
 export const VERSION = "0.1.0"
 
@@ -1375,6 +1376,12 @@ async function handle(req: Request, server: Server): Promise<Response | undefine
   // The windows open on the PC's desktop (desktop.ts): every one, for 工作台.
   if (path.startsWith("/watch/desktop/")) {
     const r = await desktopRoute(path, req)
+    if (r) return r
+  }
+
+  // The PC's own power (power.ts): lock the screen, shut the machine down — the workbench's two buttons.
+  if (path === "/watch/power") {
+    const r = await powerRoute(path, req)
     if (r) return r
   }
 

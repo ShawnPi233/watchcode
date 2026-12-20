@@ -382,6 +382,7 @@ val Routes: Map<String, @Composable (String?) -> Unit> = mapOf(
     "card" to { k -> LocalNav.current.arg<String>(k)?.let { CardScreen(it) } },
     "cardClose" to { k -> LocalNav.current.arg<CardClose>(k)?.let { CardCloseScreen(it) } },
     "quitConfirm" to { k -> LocalNav.current.arg<QuitAsk>(k)?.let { QuitConfirmScreen(it) } },
+    "powerOff" to { k -> LocalNav.current.arg<PowerAsk>(k)?.let { PowerOffScreen(it) } },
     "web" to { k -> LocalNav.current.arg<String>(k)?.let { WebScreen(it, k) } },
     "reader" to { k -> LocalNav.current.arg<String>(k)?.let { WebReaderScreen(it) } },
     "explainer" to { k -> LocalNav.current.arg<String>(k)?.let { ExplainerScreen(it) } },
@@ -409,6 +410,7 @@ val Routes: Map<String, @Composable (String?) -> Unit> = mapOf(
         (nav.arg<TermArgs>(k) ?: nav.arg<String>(k)?.let { TermArgs(it, "Terminals") })?.let { TerminalScreen(it) }
     },
     "computer" to { _ -> ComputerScreen() },
+    "pcs" to { _ -> PcPickerScreen() },
     "hub" to { _ -> HubScreen() },
     "mcp" to { _ -> McpScreen() },
     "plugins" to { _ -> PluginsScreen() },
