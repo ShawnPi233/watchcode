@@ -623,7 +623,7 @@ fun WorkbenchScreen(sessionId: String?) {
     // The PC's terminals belong to the side panel as much as its windows do, so they are in this one list.
     var ptys by remember { mutableStateOf<List<JsonObject>?>(null) }
     var idleMinutes by remember { mutableStateOf(0L) }
-    // What this PC can do with its own power (null: not asked yet — both buttons shown until the PC says otherwise).
+    // What this PC can do with its own power (both offered until it answers; the note says when it has not).
     val pcPower = rememberPcPower()
     val ptyClosing = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val ptyRefused = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
@@ -778,24 +778,25 @@ fun WorkbenchScreen(sessionId: String?) {
         }
         // The PC's own power, beside the machine it belongs to: locking the screen leaves everything running, so it
         // is one tap; shutting down is asked once more on a screen of its own (PowerOffScreen).
-        // Only what that PC said it can do: a Mac or a Linux box offers its own calls, a PC that answers nothing offers
-        // no buttons at all (an empty row of dead actions is worse than none).
-        if (pcPower?.lock == true || pcPower?.shutdown == true) item(key = "power") {
+        // The PC's power is always offered: a PC that has not confirmed it (an older gateway, a moment offline) says so
+        // underneath, and its refusal on tap says what to do — buttons that silently vanish read as "not supported".
+        if (pcPower.lock || pcPower.shutdown) item(key = "power") {
             Row(morph(ctx.spec).fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                if (pcPower?.lock == true) {
+                if (pcPower.lock) {
                     RoundAction(Ic.Lock, size = 40.dp, label = "Lock", description = "Lock the PC screen", container = T.c.green.copy(alpha = 0.22f), tint = T.c.green) { lockPc(app) }
                 }
-                if (pcPower?.shutdown == true) {
+                if (pcPower.shutdown) {
                     RoundAction(Ic.Power, size = 40.dp, label = "Shut down", description = "Shut the PC down", container = T.c.red.copy(alpha = 0.22f), tint = T.c.red) {
-                        nav.go("powerOff", PowerAsk(app.ui.targetName.ifEmpty { "the PC" }) {
-                            store.act("Shut the PC down") {
-                                // No toast after this one: the machine goes down before any answer could be read.
-                                runCatching { app.store.api.post("/watch/power", jsonOf("action" to "shutdown")) }
-                            }
-                        })
+                        nav.go("powerOff", PowerAsk(app.ui.targetName.ifEmpty { "the PC" }) { shutDownPc(app) })
                     }
                 }
             }
+        }
+        if (pcPower.note.isNotEmpty()) item(key = "power-note") {
+            Text(
+                pcPower.note, style = T.t.tiny, color = T.c.faint, textAlign = TextAlign.Center,
+                modifier = morph(ctx.spec).padding(horizontal = 16.dp, vertical = 2.dp),
+            )
         }
         item(key = "acts") {
             // Everything that opens something new is here, at the top; everything already open is the list below.

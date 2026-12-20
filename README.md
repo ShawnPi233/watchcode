@@ -40,6 +40,14 @@
 
 Windows 上刻意不用带倒计时的关机：`/t` 大于 0 会隐式开启 `/f`，程序来不及询问保存。确认这一步放在手表自己的确认页。
 
+**每台电脑都要更新网关。** 电源接口随网关一起发布：电脑上的网关比手表 APK 旧时，工作台仍显示这两个按钮，下面会写「Not confirmed by this PC」，点按时提示更新。更新电脑端：
+
+```bash
+cd watchcode && git pull && scripts/install-pc.sh --in-place --no-games
+```
+
+（`--in-place` 让网关直接从这份 checkout 运行；不加则装到 `$XDG_DATA_HOME/opencode-watch/app`，同样需要先 `git pull`。）
+
 ## 安装
 
 依赖 Linux 电脑、Bun、可用的 OpenCode 服务、Tailscale 与 Wear OS 手表。工具链版本、配对和上游可选串流功能见[完整安装指南](docs/INSTALL.md)。

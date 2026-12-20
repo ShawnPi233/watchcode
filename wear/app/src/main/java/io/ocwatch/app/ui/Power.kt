@@ -27,29 +27,65 @@ import io.ocwatch.app.net.obj
 import io.ocwatch.app.net.text
 import kotlinx.coroutines.launch
 
-/** What the PC said it can do with its own power (the gateway's /watch/power), and which system it is. */
-data class PcPower(val lock: Boolean, val shutdown: Boolean, val platform: String = "")
+/**
+ * What the PC said it can do with its own power (the gateway's /watch/power), and which system it is.
+ *
+ * [unknown] is a real answer here: a gateway older than this screen has no /watch/power at all, and a PC that is
+ * briefly unreachable answers nothing. Either way the buttons stay (offering them and explaining a refusal beats a
+ * screen where they silently are not there), with [note] saying why nothing was confirmed.
+ */
+data class PcPower(val lock: Boolean, val shutdown: Boolean, val platform: String = "", val unknown: Boolean = false, val note: String = "")
 
 /** Asks the PC, once per screen, whether these buttons do anything on it. */
 @Composable
-fun rememberPcPower(onKnown: (PcPower) -> Unit = {}): PcPower? {
+fun rememberPcPower(onKnown: (PcPower) -> Unit = {}): PcPower {
     val app = LocalApp.current
-    var power by remember { mutableStateOf<PcPower?>(null) }
+    var power by remember { mutableStateOf(PcPower(lock = true, shutdown = true, unknown = true, note = "Asking the PC…")) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        runCatching { app.store.api.get("/watch/power").obj }.getOrNull()?.let {
-            val p = PcPower(it["lock"]?.toString() == "true", it["shutdown"]?.toString() == "true", it["platform"]?.toString() ?: "")
-            power = p
-            onKnown(p)
+        val answer = runCatching { app.store.api.get("/watch/power").obj }.getOrNull()
+        val p = if (answer == null) {
+            // No answer, or one that is not the gateway's shape (an older gateway: 404 here).
+            PcPower(lock = true, shutdown = true, unknown = true, note = "Not confirmed by this PC · its gateway may be older than the watch app")
+        } else {
+            PcPower(answer["lock"]?.toString() == "true", answer["shutdown"]?.toString() == "true", answer["platform"]?.toString() ?: "")
         }
+        power = p
+        onKnown(p)
     }
     return power
 }
 
+/** What a refused power request means, in the wearer's words: an old gateway, a system that will not, a failure. */
+private fun powerError(e: Throwable, what: String): String = when {
+    e is io.ocwatch.app.net.ApiException && e.status == 404 -> "This PC's gateway is older: update it for $what"
+    e is io.ocwatch.app.net.ApiException && e.status == 501 -> "This PC cannot $what"
+    e is io.ocwatch.app.net.ApiException && e.status == 502 -> e.message?.takeIf { it.isNotBlank() } ?: "The PC refused to $what"
+    else -> "Could not $what"
+}
+
 /** Lock the PC's screen: the same call as Win+L, on the console session, no password on the watch. */
-fun lockPc(app: io.ocwatch.app.App) = app.store.act("Lock the PC") {
-    val r = app.store.api.post("/watch/power", jsonOf("action" to "lock")).obj
-    if (r == null || r["ok"].text != "true") throw io.ocwatch.app.net.ApiException(502, "lock_failed", "The PC could not lock its screen")
-    app.store.toast("PC locked")
+fun lockPc(app: io.ocwatch.app.App) = app.store.act {
+    try {
+        val r = app.store.api.post("/watch/power", jsonOf("action" to "lock")).obj
+        if (r == null || r["ok"].text != "true") app.store.toast("The PC could not lock its screen")
+        else app.store.toast("PC locked")
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        app.store.toast(powerError(e, "lock it"))
+    }
+}
+
+/** Sending the shutdown: the answer rarely comes back (the machine goes down first), so nothing is waited on. */
+fun shutDownPc(app: io.ocwatch.app.App) = app.store.act {
+    try {
+        app.store.api.post("/watch/power", jsonOf("action" to "shutdown"))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Only a refusal is worth saying: a lost answer after the machine went down is the normal outcome.
+        if (e is io.ocwatch.app.net.ApiException && e.status in listOf(404, 501, 400)) app.store.toast(powerError(e, "shut it down"))
+    }
 }
 
 /**

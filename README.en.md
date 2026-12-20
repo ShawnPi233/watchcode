@@ -40,6 +40,14 @@ The power buttons appear only when that PC says it can (`GET /watch/power` on th
 
 Windows deliberately gets no countdown: a `/t` above 0 turns `/f` on by itself and programs cannot ask about unsaved work. The deliberate step lives on the watch's own confirmation page.
 
+**Update the gateway on every PC.** The power endpoint ships with the gateway: when a PC's gateway is older than the watch app, the workbench still offers both buttons, says "Not confirmed by this PC" under them, and a tap tells you to update. To update the PC side:
+
+```bash
+cd watchcode && git pull && scripts/install-pc.sh --in-place --no-games
+```
+
+(`--in-place` runs the gateway from that checkout; without it the app is copied to `$XDG_DATA_HOME/opencode-watch/app`, so pull first either way.)
+
 ## Install
 
 Use a Linux host with Bun, a running OpenCode service, Tailscale and a Wear OS watch. Review the [installation notes](docs/INSTALL.md) before installing user services.
