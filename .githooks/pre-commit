@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Reject large staged blobs even if the file extension is unknown."""
+import subprocess, sys
+for entry in subprocess.check_output(['git','ls-files','-s','-z']).split(b'\0'):
+    if not entry: continue
+    meta, path = entry.split(b'\t',1)
+    oid = meta.split()[1]
+    if int(subprocess.check_output(['git','cat-file','-s',oid])) > 1048576:
+        sys.exit('Over 1 MiB: ' + path.decode(errors='replace'))

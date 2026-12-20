@@ -1,0 +1,86 @@
+wear/.gradle/
+wear/build/
+wear/app/build/
+wear/local.properties
+wear/.kotlin/
+node_modules/
+# built from tsnode/ (see README); not committed
+wear/app/libs/
+# screenshots of a real desktop session
+design/screens*.png
+# game streaming core: fetched at a pinned commit by scripts/fetch-moonlight.sh (not committed)
+wear/app/src/main/jni/moonlight-core/moonlight-common-c/
+wear/app/src/main/jni/moonlight-core/opus/*/
+wear/app/src/main/jni/moonlight-core/openssl/*/
+
+# Python bytecode (made when scripts are imported, e.g. by the tests)
+__pycache__/
+
+# build logs written beside the sources
+build-release.log
+
+# Local credentials, IDE and deployment state
+.env
+.env.*
+*.local
+*.local.*
+*.properties.local
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.crt
+*.token
+*.state
+*.db*
+*.sqlite*
+*.log
+*.bak
+*.iml
+.idea/
+.vscode/
+.DS_Store
+secrets/
+private/
+credentials*.json
+config.json
+settings.json
+.opencode/
+.opencode-watch/
+.venv/
+.cache/
+# Models, recordings, toolchains and binary outputs
+models/
+ocw-asr/
+sherpa-onnx-*/
+*.onnx*
+*.safetensors
+*.gguf
+*.pt
+*.bin
+*.pcm
+*.wav
+*.mp3
+*.opus
+*.m4a
+*.mp4
+*.apk
+*.aab
+*.aar
+*.so
+*.a
+*.o
+*.dex
+*.tar*
+*.bz2
+*.zip
+*.gz
+*.7z
+*.exe
+*.dll
+.cxx/
+build/
+dist/
