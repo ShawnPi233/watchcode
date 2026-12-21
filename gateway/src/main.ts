@@ -1513,7 +1513,7 @@ function unlisten(host: string) {
 async function syncListeners() {
   await refreshTailscale()
   const want = new Set<string>(["127.0.0.1"])
-  if (tsSelf.running && tsSelf.ip4) want.add(tsSelf.ip4)
+  if (tsSelf.running && tsSelf.ip4 && !process.env.OCW_NO_TAILNET_BIND) want.add(tsSelf.ip4)
   for (const host of [...listeners.keys()]) if (!want.has(host)) unlisten(host)
   for (const host of want) listen(host)
 }

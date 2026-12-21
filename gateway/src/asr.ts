@@ -6,7 +6,7 @@ let busy = false
 let worker: ReturnType<typeof start> | undefined
 
 function start() {
-  const child = spawn('/usr/bin/python3', ['-I', join(import.meta.dir, 'asr.py')], { stdio: ['pipe', 'pipe', 'ignore'] })
+  const child = spawn(process.env.OCW_PYTHON ?? '/usr/bin/python3', ['-I', join(import.meta.dir, 'asr.py')], { stdio: ['pipe', 'pipe', 'ignore'] })
   const lines = createInterface({ input: child.stdout })
   let idle: ReturnType<typeof setTimeout> | undefined
   let uses = 0
