@@ -785,7 +785,8 @@ fun WorkbenchScreen(sessionId: String?) {
         // underneath, and its refusal on tap says what to do — buttons that silently vanish read as "not supported".
         if (pcPower.lock || pcPower.shutdown || (!pcOpencode.running && pcOpencode.startable)) item(key = "power") {
             Row(morph(ctx.spec).fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                // OpenCode itself: only while it is not answering (once it runs, its windows are the list below).
+                // OpenCode itself, only while it is not answering: once it runs, the bottom of this screen says so
+                // (a launcher is for starting something that is not up, not a badge that is always there).
                 if (!pcOpencode.running && pcOpencode.startable) {
                     RoundAction(Ic.Prompt, size = 40.dp, label = "OpenCode", description = "Start OpenCode on the PC", container = T.c.accent.copy(alpha = 0.22f), tint = T.c.accent) {
                         if (starting) return@RoundAction
@@ -1040,6 +1041,20 @@ fun WorkbenchScreen(sessionId: String?) {
                 "A terminal opened from the watch closes itself after $idleMinutes idle minutes", style = T.t.tiny, color = T.c.faint,
                 textAlign = TextAlign.Center, modifier = morph(ctx.spec).padding(horizontal = 18.dp, vertical = 2.dp),
             )
+        }
+        // OpenCode is up on the PC: said plainly at the end of the screen, where the rest of the PC's state is noted.
+        // As a mark and a word, not a sentence: it is a fact about the machine, not something to act on here.
+        if (pcOpencode.running) item(key = "opencode-up") {
+            Row(
+                morph(ctx.spec).fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(5.dp).clip(CircleShape).background(T.c.green))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "OpenCode " + (pcOpencode.version.ifEmpty { "running" }) + " on the PC", style = T.t.tiny, color = T.c.faint, maxLines = 1,
+                )
+            }
         }
     }
 }
