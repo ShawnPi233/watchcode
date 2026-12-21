@@ -29,7 +29,7 @@ These watch screenshots use the prefilled sample `Review the login tests.` Selec
 | What you want | On the watch |
 | :--- | :--- |
 | Use another PC | Workbench → "Another PC" → pick a machine ("gateway ready" ones only) |
-| Start OpenCode on the PC | Workbench → "OpenCode" (shown only while it is not running) |
+| Start OpenCode on the PC | Workbench → "OpenCode" (shown only while it is not running; when it is up, a faint line at the foot of the workbench gives its version) |
 | Lock its screen | Workbench → "Lock" |
 | Wake a locked PC | After locking, the same button becomes "Unlock" → wake to the sign-in screen |
 | Shut it down | Workbench → "Shut down" → the confirmation page |
