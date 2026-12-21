@@ -30,13 +30,14 @@
 | :--- | :--- |
 | 换一台电脑 | 工作台 →「另一台电脑」→ 选列表中的机器（显示「网关就绪」才可点） |
 | 锁定电脑屏幕 | 工作台 →「锁定」 |
+| 唤醒已锁定的电脑 | 锁屏后原按钮变为「解锁」→ 唤醒到登录界面 |
 | 关闭电脑 | 工作台 →「关机」→ 确认页 |
 
 电源按钮只在这台电脑明确回答支持时出现，由网关的 `GET /watch/power` 决定：
 
-- **Windows（WSL）** 使用 `rundll32.exe user32.dll,LockWorkStation` 与 `shutdown.exe /s /t 0`。两者都作用于调用者所在的 console 会话，也就是你正对着的那块屏；不需要管理员权限。
-- **macOS** 锁屏走 `CGSession -suspend`（系统菜单里的「锁定屏幕」），关机走 `System Events` 的「关闭系统」，应用会被逐个询问是否保存。首次使用需在「系统设置 → 隐私与安全性 → 辅助功能」中授权运行网关的终端。
-- **Linux** 使用 `loginctl lock-sessions` 与 `systemctl poweroff`，是否允许由 polkit 决定。
+- **Windows（WSL）** 使用 `rundll32.exe user32.dll,LockWorkStation` 与 `shutdown.exe /s /t 0`。两者都作用于调用者所在的 console 会话，也就是你正对着的那块屏；不需要管理员权限。锁屏状态由 `LogonUI` 进程判断，「解锁」通过 `SetThreadExecutionState` 唤醒到 Windows 登录界面，仍需在电脑上输入 PIN/密码。
+- **macOS** 锁屏走 `CGSession -suspend`；macOS 15+ 已移除该程序，此时在锁屏设置把「屏幕保护程序开始或显示器关闭后需要密码」设为「立即」后改用 `pmset displaysleepnow`。关机走 `System Events` 的「关闭系统」，应用会被逐个询问是否保存。锁屏状态读取 `IOConsoleLocked`，「解锁」通过 `caffeinate -u` 唤醒到密码界面（macOS 不允许后台进程代输密码）。
+- **Linux** 使用 `loginctl lock-sessions` 与 `systemctl poweroff`，是否允许由 polkit 决定。锁屏状态读取当前活跃会话的 `LockedHint`，「解锁」尝试 `loginctl unlock-session(s)`（同样由 polkit 决定）。
 
 Windows 上刻意不用带倒计时的关机：`/t` 大于 0 会隐式开启 `/f`，程序来不及询问保存。确认这一步放在手表自己的确认页。
 

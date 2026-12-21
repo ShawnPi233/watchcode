@@ -783,7 +783,11 @@ fun WorkbenchScreen(sessionId: String?) {
         if (pcPower.lock || pcPower.shutdown) item(key = "power") {
             Row(morph(ctx.spec).fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 if (pcPower.lock) {
-                    RoundAction(Ic.Lock, size = 40.dp, label = "Lock", description = "Lock the PC screen", container = T.c.green.copy(alpha = 0.22f), tint = T.c.green) { lockPc(app) }
+                    if (pcPower.locked && pcPower.unlock) {
+                        RoundAction(Ic.Unlock, size = 40.dp, label = "Unlock", description = "Wake the locked PC to its sign-in screen", container = T.c.blue.copy(alpha = 0.22f), tint = T.c.blue) { unlockPc(app) }
+                    } else {
+                        RoundAction(Ic.Lock, size = 40.dp, label = "Lock", description = "Lock the PC screen", container = T.c.green.copy(alpha = 0.22f), tint = T.c.green) { lockPc(app) }
+                    }
                 }
                 if (pcPower.shutdown) {
                     RoundAction(Ic.Power, size = 40.dp, label = "Shut down", description = "Shut the PC down", container = T.c.red.copy(alpha = 0.22f), tint = T.c.red) {

@@ -22,6 +22,8 @@ const WINDOWS = PIN ? PIN === "windows" : existsSync(`${WIN_DIR}/shutdown.exe`)
 const MAC = PIN ? PIN === "macos" : process.platform === "darwin"
 const LOCK_EXE = `${WIN_DIR}/rundll32.exe`
 const SHUTDOWN_EXE = `${WIN_DIR}/shutdown.exe`
+const PS_EXE = `${WIN_DIR}/WindowsPowerShell/v1.0/powershell.exe`
+const powershell = () => (existsSync(PS_EXE) ? PS_EXE : Bun.which("powershell.exe"))
 // The user menu's own "Lock Screen" helper (present since 10.6 and still on current macOS).
 const CG_SESSION = "/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession"
 
@@ -47,13 +49,54 @@ function platform(): "windows" | "macos" | "linux" {
 
 /** What this machine can do: the platform, and whether the program that does it is there. */
 function capability() {
-  if (WINDOWS) return { platform: platform(), lock: existsSync(LOCK_EXE), shutdown: existsSync(SHUTDOWN_EXE) }
+  if (WINDOWS) return { platform: platform(), lock: existsSync(LOCK_EXE), unlock: !!powershell(), shutdown: existsSync(SHUTDOWN_EXE) }
   if (MAC) {
     const osascript = !!Bun.which("osascript")
     // Without CGSession (stripped systems) the AppleScript route can still lock, so either one will do.
-    return { platform: platform(), lock: existsSync(CG_SESSION) || osascript, shutdown: osascript }
+    return { platform: platform(), lock: existsSync(CG_SESSION) || osascript, unlock: !!Bun.which("caffeinate"), shutdown: osascript }
   }
-  return { platform: platform(), lock: !!Bun.which("loginctl") || !!Bun.which("xdg-screensaver"), shutdown: !!Bun.which("systemctl") }
+  return { platform: platform(), lock: !!Bun.which("loginctl") || !!Bun.which("xdg-screensaver"), unlock: !!Bun.which("loginctl"), shutdown: !!Bun.which("systemctl") }
+}
+
+/** Whether the console screen is currently locked. Undefined when this platform cannot tell. */
+async function isLocked(): Promise<boolean | undefined> {
+  if (MAC) {
+    const r = await run(["/usr/sbin/ioreg", "-n", "Root", "-d1"], 3000)
+    if (r.ok && /"IOConsoleLocked"\s*=\s*Yes/.test(r.out)) return true
+    if (r.ok && /"IOConsoleLocked"\s*=\s*No/.test(r.out)) return false
+    return undefined
+  }
+  if (WINDOWS) {
+    const ps = powershell()
+    if (!ps) return undefined
+    // LogonUI.exe runs while Windows shows the lock screen or sign-in screen.
+    const r = await run([ps, "-NoProfile", "-NonInteractive", "-Command", "if (Get-Process LogonUI -ErrorAction SilentlyContinue) { 'yes' } else { 'no' }"], 5000)
+    if (r.ok && /\byes\b/i.test(r.out)) return true
+    if (r.ok && /\bno\b/i.test(r.out)) return false
+    return undefined
+  }
+  // Linux: systemd-logind's LockedHint on the active user session (GNOME/KDE and other logind-aware lockers).
+  if (!Bun.which("loginctl")) return undefined
+  const ids: string[] = []
+  if (process.env.XDG_SESSION_ID) ids.push(process.env.XDG_SESSION_ID)
+  const list = await run(["loginctl", "list-sessions", "--no-legend"], 3000)
+  if (list.ok) {
+    for (const line of list.out.split("\n")) {
+      const id = line.trim().split(/\s+/)[0]
+      if (id && !ids.includes(id)) ids.push(id)
+    }
+  }
+  let known = false
+  for (const id of ids.slice(0, 12)) {
+    const r = await run(["loginctl", "show-session", id, "-p", "LockedHint", "-p", "Active", "-p", "Class"], 2000)
+    if (!r.ok) continue
+    const prop = (k: string) => (r.out.match(new RegExp(`^${k}=(.*)$`, "m"))?.[1] ?? "").trim()
+    if (prop("Class") !== "user" || prop("Active") !== "yes") continue
+    const hint = prop("LockedHint")
+    if (hint === "yes") return true
+    if (hint === "no") known = true
+  }
+  return known ? false : undefined
 }
 
 function clipped(text: string) {
@@ -78,14 +121,45 @@ async function act(action: string): Promise<{ ok: boolean; out: string }> {
         const r = await run([CG_SESSION, "-suspend"])
         if (r.ok) return { ok: true, out: "" }
       }
+      // macOS 15+ removed CGSession. With the lock delay set to "immediately", display sleep locks without any TCC permission.
+      const sl = await run(["/usr/sbin/sysadminctl", "-screenLock", "status"])
+      if (/screenLock delay is (immediate|0 seconds)/i.test(sl.out)) {
+        const r = await run(["/usr/bin/pmset", "displaysleepnow"])
+        if (r.ok) return { ok: true, out: "" }
+      }
       const r = await run(["osascript", "-e", `tell application "System Events" to keystroke "q" using {control down, command down}`], 10_000)
-      return { ok: r.ok, out: clipped(r.out) }
+      if (r.ok) return { ok: true, out: "" }
+      return { ok: false, out: clipped(r.out || sl.out || "macOS lock failed: set Lock Screen > Require password to Immediately (or grant Accessibility to bun)") }
     }
     // A desktop session's own locker; xdg-screensaver covers the ones logind does not know about.
     const r = await run(["loginctl", "lock-sessions"])
     if (r.ok || !Bun.which("xdg-screensaver")) return { ok: r.ok, out: clipped(r.out) }
     const x = await run(["xdg-screensaver", "lock"])
     return { ok: x.ok, out: clipped(x.out || r.out) }
+  }
+  if (action === "unlock") {
+    if (MAC) {
+      // Wake the display to the lock screen / password prompt. macOS does not let a background process type the
+      // login password without Accessibility; signing in stays on the Mac itself.
+      const r = await run(["/usr/bin/caffeinate", "-u", "-t", "1"], 5000)
+      return { ok: r.ok, out: r.ok ? "display woken; enter the password on the Mac" : clipped(r.out) }
+    }
+    if (WINDOWS) {
+      // Wake the display to the Windows lock screen; Windows requires the user's PIN/password to sign in.
+      const ps = powershell()
+      if (!ps) return { ok: false, out: "PowerShell is not available" }
+      const script = "Add-Type -Namespace Ocw -Name Native -MemberDefinition '[DllImport(\"user32.dll\")] public static extern uint SetThreadExecutionState(uint e);'; [Ocw.Native]::SetThreadExecutionState(2) | Out-Null; [Ocw.Native]::SetThreadExecutionState(0x80000000) | Out-Null"
+      const r = await run([ps, "-NoProfile", "-NonInteractive", "-Command", script], 10_000)
+      return { ok: r.ok, out: r.ok ? "display woken; sign in on the PC" : clipped(r.out) }
+    }
+    if (Bun.which("loginctl")) {
+      // Linux sessions unlocked by logind (polkit decides whether this user may unlock).
+      const r = process.env.XDG_SESSION_ID
+        ? await run(["loginctl", "unlock-session", process.env.XDG_SESSION_ID], 10_000)
+        : await run(["loginctl", "unlock-sessions"], 10_000)
+      return { ok: r.ok, out: clipped(r.out) }
+    }
+    return { ok: false, out: "unlock is not supported on this platform" }
   }
   if (action === "shutdown") {
     if (WINDOWS) {
@@ -116,12 +190,12 @@ async function act(action: string): Promise<{ ok: boolean; out: string }> {
 }
 
 /**
- * /watch/power: GET says what this PC can do; POST { action: "lock" | "shutdown" | "cancel" } does it. Reached only
+ * /watch/power: GET says what this PC can do and whether it is locked; POST { action: "lock" | "unlock" | "shutdown" | "cancel" } does it. Reached only
  * with an approved device (the caller sits behind that check in main.ts), so no extra guard is needed here.
  */
 export async function powerRoute(path: string, req: Request): Promise<Response | undefined> {
   if (path !== "/watch/power") return undefined
-  if (req.method === "GET") return json({ ...capability(), host: process.env.WSL_DISTRO_NAME ? "wsl" : platform() })
+  if (req.method === "GET") return json({ ...capability(), locked: (await isLocked()) ?? false, host: process.env.WSL_DISTRO_NAME ? "wsl" : platform() })
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405)
   let body: any
   try {
@@ -130,9 +204,9 @@ export async function powerRoute(path: string, req: Request): Promise<Response |
     return json({ error: "invalid" }, 400)
   }
   const action = String(body?.action ?? "")
-  if (!["lock", "shutdown", "cancel"].includes(action)) return json({ error: "invalid_action" }, 400)
+  if (!["lock", "unlock", "shutdown", "cancel"].includes(action)) return json({ error: "invalid_action" }, 400)
   const cap = capability()
-  if ((action === "lock" && !cap.lock) || (action === "shutdown" && !cap.shutdown)) return json({ error: "unsupported" }, 501)
+  if ((action === "lock" && !cap.lock) || (action === "unlock" && !cap.unlock) || (action === "shutdown" && !cap.shutdown)) return json({ error: "unsupported" }, 501)
   const started = Date.now()
   const r = await act(action)
   console.log(new Date().toISOString(), "power from watch", { action, platform: cap.platform, ok: r.ok, ms: Date.now() - started })

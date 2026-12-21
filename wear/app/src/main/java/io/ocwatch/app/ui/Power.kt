@@ -34,7 +34,15 @@ import kotlinx.coroutines.launch
  * briefly unreachable answers nothing. Either way the buttons stay (offering them and explaining a refusal beats a
  * screen where they silently are not there), with [note] saying why nothing was confirmed.
  */
-data class PcPower(val lock: Boolean, val shutdown: Boolean, val platform: String = "", val unknown: Boolean = false, val note: String = "")
+data class PcPower(
+    val lock: Boolean,
+    val shutdown: Boolean,
+    val platform: String = "",
+    val unlock: Boolean = false,
+    val locked: Boolean = false,
+    val unknown: Boolean = false,
+    val note: String = "",
+)
 
 /** Asks the PC, once per screen, whether these buttons do anything on it. */
 @Composable
@@ -42,15 +50,24 @@ fun rememberPcPower(onKnown: (PcPower) -> Unit = {}): PcPower {
     val app = LocalApp.current
     var power by remember { mutableStateOf(PcPower(lock = true, shutdown = true, unknown = true, note = "Asking the PC…")) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        val answer = runCatching { app.store.api.get("/watch/power").obj }.getOrNull()
-        val p = if (answer == null) {
-            // No answer, or one that is not the gateway's shape (an older gateway: 404 here).
-            PcPower(lock = true, shutdown = true, unknown = true, note = "Not confirmed by this PC · its gateway may be older than the watch app")
-        } else {
-            PcPower(answer["lock"]?.toString() == "true", answer["shutdown"]?.toString() == "true", answer["platform"]?.toString() ?: "")
+        while (true) {
+            val answer = runCatching { app.store.api.get("/watch/power").obj }.getOrNull()
+            val p = if (answer == null) {
+                // No answer, or one that is not the gateway's shape (an older gateway: 404 here).
+                PcPower(lock = true, shutdown = true, unknown = true, note = "Not confirmed by this PC · its gateway may be older than the watch app")
+            } else {
+                PcPower(
+                    lock = answer["lock"]?.toString() == "true",
+                    shutdown = answer["shutdown"]?.toString() == "true",
+                    platform = answer["platform"]?.toString() ?: "",
+                    unlock = answer["unlock"]?.toString() == "true",
+                    locked = answer["locked"]?.toString() == "true",
+                )
+            }
+            power = p
+            onKnown(p)
+            kotlinx.coroutines.delay(2000)
         }
-        power = p
-        onKnown(p)
     }
     return power
 }
@@ -73,6 +90,19 @@ fun lockPc(app: io.ocwatch.app.App) = app.store.act {
         throw e
     } catch (e: Exception) {
         app.store.toast(powerError(e, "lock it"))
+    }
+}
+
+/** Wake a locked PC to its sign-in screen (macOS cannot type the password from here; the person signs in on the PC). */
+fun unlockPc(app: io.ocwatch.app.App) = app.store.act {
+    try {
+        val r = app.store.api.post("/watch/power", jsonOf("action" to "unlock")).obj
+        if (r == null || r["ok"].text != "true") app.store.toast("The PC could not wake its screen")
+        else app.store.toast("PC woken — sign in on the PC")
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        app.store.toast(powerError(e, "unlock it"))
     }
 }
 

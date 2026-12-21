@@ -30,13 +30,14 @@ These watch screenshots use the prefilled sample `Review the login tests.` Selec
 | :--- | :--- |
 | Use another PC | Workbench → "Another PC" → pick a machine ("gateway ready" ones only) |
 | Lock its screen | Workbench → "Lock" |
+| Wake a locked PC | After locking, the same button becomes "Unlock" → wake to the sign-in screen |
 | Shut it down | Workbench → "Shut down" → the confirmation page |
 
 The power buttons appear only when that PC says it can (`GET /watch/power` on the gateway):
 
-- **Windows (WSL)** uses `rundll32.exe user32.dll,LockWorkStation` and `shutdown.exe /s /t 0`. Both act on the caller's console session — the screen in front of you — and need no administrator rights.
-- **macOS** locks with `CGSession -suspend` (the system menu's Lock Screen) and shuts down through System Events' "shut down", so each app is asked to save. Grant Accessibility to the terminal that runs the gateway the first time.
-- **Linux** uses `loginctl lock-sessions` and `systemctl poweroff`; polkit decides whether the seat may.
+- **Windows (WSL)** uses `rundll32.exe user32.dll,LockWorkStation` and `shutdown.exe /s /t 0`. Both act on the caller's console session — the screen in front of you — and need no administrator rights. Lock state comes from the `LogonUI` process; "Unlock" wakes the display with `SetThreadExecutionState` to the Windows sign-in screen, where the PIN/password is still entered on the PC.
+- **macOS** locks with `CGSession -suspend`; macOS 15+ removed that helper, so with Lock Screen → Require password set to Immediately it falls back to `pmset displaysleepnow`. Shutdown goes through System Events' "shut down", so each app is asked to save. Lock state reads `IOConsoleLocked`; "Unlock" wakes to the password screen with `caffeinate -u` (macOS does not let a background process type the login password).
+- **Linux** uses `loginctl lock-sessions` and `systemctl poweroff`; polkit decides whether the seat may. Lock state reads `LockedHint` of the active session; "Unlock" tries `loginctl unlock-session(s)` (again subject to polkit).
 
 Windows deliberately gets no countdown: a `/t` above 0 turns `/f` on by itself and programs cannot ask about unsaved work. The deliberate step lives on the watch's own confirmation page.
 
