@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.Text
 import io.ocwatch.app.net.jsonOf
 import io.ocwatch.app.net.obj
+import io.ocwatch.app.net.path
 import io.ocwatch.app.net.text
 import kotlinx.coroutines.launch
 
@@ -155,59 +156,26 @@ fun PowerOffScreen(a: PowerAsk) {
 
 /**
  * Whether OpenCode runs on the PC, from the gateway's /watch/opencode. A gateway older than the watch app has no such
- * route, and a PC that is briefly away answers nothing: both read as [unknown], and the workbench still offers the
- * button (which then says what it could not do).
+ * route, and a PC that is briefly away answers nothing: both read as not running, and nothing is said at the foot of
+ * the workbench. Starting it there is the setting's job (Settings → Start OpenCode), done by the link itself.
  */
-data class PcOpencode(val running: Boolean, val version: String = "", val startable: Boolean = true, val unknown: Boolean = false, val busy: Boolean = false)
+data class PcOpencode(val running: Boolean, val version: String = "")
 
-/** Asked every couple of seconds while the workbench is open: the button says whether OpenCode is up, and follows a start. */
+/** Asked every couple of seconds while the workbench is open: the foot of the screen follows a start made by the link. */
 @Composable
-fun rememberPcOpencode(started: Boolean): PcOpencode {
+fun rememberPcOpencode(): PcOpencode {
     val app = LocalApp.current
-    var opencode by remember { mutableStateOf(PcOpencode(running = false, unknown = true, busy = started)) }
-    androidx.compose.runtime.LaunchedEffect(started) {
+    var opencode by remember { mutableStateOf(PcOpencode(running = false)) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
             val answer = runCatching { app.store.api.get("/watch/opencode").obj }.getOrNull()
-            opencode = if (answer == null) {
-                PcOpencode(running = false, unknown = true, busy = started)
-            } else {
-                PcOpencode(
-                    running = answer["running"]?.toString() == "true",
-                    version = answer["version"]?.toString() ?: "",
-                    startable = answer["startable"]?.toString() != "false",
-                    busy = started && answer["running"]?.toString() != "true",
-                )
-            }
+            opencode = PcOpencode(
+                running = answer != null && answer["running"]?.toString() == "true",
+                // A JSON string, read as one: `.toString()` would keep its quotes ("2.3.0").
+                version = answer?.path("version")?.text.orEmpty(),
+            )
             kotlinx.coroutines.delay(2000)
         }
     }
     return opencode
-}
-
-/**
- * Starting OpenCode on the PC: it runs where the wearer sits, so it is their own program starting there (`opencode
- * serve --service`, the way the desktop does), and the watch waits for the first answer rather than pretending.
- */
-fun startOpencode(app: io.ocwatch.app.App, onStarted: (Boolean) -> Unit) = app.store.act {
-    try {
-        val r = app.store.api.post("/watch/opencode", jsonOf("action" to "start")).obj
-        val running = r != null && r["running"].toString() == "true"
-        val waited = (r?.get("waited")?.toString()?.toLongOrNull() ?: 0L) / 1000
-        app.store.toast(when {
-            running && waited <= 1 -> "OpenCode is running"
-            running -> "OpenCode started (${waited}s)"
-            else -> r?.get("detail")?.toString()?.takeIf { it.isNotBlank() } ?: "OpenCode did not start"
-        })
-        onStarted(running)
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        app.store.toast(when {
-            e is io.ocwatch.app.net.ApiException && e.status == 404 -> "This PC's gateway is older: update it to start OpenCode"
-            e is io.ocwatch.app.net.ApiException && e.status == 501 -> "OpenCode is not installed on this PC"
-            e is io.ocwatch.app.net.ApiException && e.status == 502 -> e.message?.takeIf { it.isNotBlank() } ?: "OpenCode did not start"
-            else -> "Could not start OpenCode"
-        })
-        onStarted(false)
-    }
 }

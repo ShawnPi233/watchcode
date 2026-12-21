@@ -66,6 +66,14 @@ class Prefs(context: Context) {
     var showThinking: Boolean
         get() = sp.getBoolean("showThinking", false)
         set(v) = sp.edit().putBoolean("showThinking", v).apply()
+
+    /**
+     * Start OpenCode on the PC when the link finds it not running (the gateway's /watch/opencode), so a PC whose
+     * server was stopped — rebooted, closed by hand — is back by the time the watch is looked at.
+     */
+    var autoStart: Boolean
+        get() = sp.getBoolean("autoStart", true)
+        set(v) = sp.edit().putBoolean("autoStart", v).apply()
     var accent: Int
         get() = sp.getInt("accent", 0)
         set(v) = sp.edit().putInt("accent", v).apply()

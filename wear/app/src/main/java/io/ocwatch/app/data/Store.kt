@@ -492,7 +492,12 @@ class Store(val api: Api, val link: Link) {
                     val status = api.get("/watch/status")
                     hostName = status["host"].text
                     serverVersion = status.path("opencode", "version").text
-                    if (status["opencode"].obj == null) throw ApiException(502, "opencode_unreachable", "OpenCode is not running on the PC")
+                    if (status["opencode"].obj == null) {
+                        // Not running on the PC (a reboot, a server closed by hand). With the setting on, start it
+                        // there and read the status again: the wearer should not have to know the server was down.
+                        if (autoStartOpenCode()) continue
+                        throw ApiException(502, "opencode_unreachable", "OpenCode is not running on the PC")
+                    }
                     // Subscribe first, then take the snapshot: anything that happens while the snapshot is read
                     // waits in the stream's buffer and is applied after it, so nothing falls in between.
                     var synced = false
@@ -531,6 +536,35 @@ class Store(val api: Api, val link: Link) {
     }
 
     var unpaired by mutableStateOf(false)
+
+    /** When this watch last asked the PC to start OpenCode by itself (the setting, not a tap). */
+    private var autoStartedAt = 0L
+
+    /**
+     * OpenCode is not running on the PC: with the setting on, start it there and say whether the link should read the
+     * status again. Asked at most once a minute (a PC without OpenCode installed, or one that will not start it, is
+     * not asked again on every retry), and never when the wearer has turned the setting off.
+     */
+    private suspend fun autoStartOpenCode(): Boolean {
+        if (!link.prefs.autoStart) return false
+        val now = System.currentTimeMillis()
+        if (now - autoStartedAt < 60_000) return false
+        autoStartedAt = now
+        return try {
+            // The gateway's answer is the truth here: it starts `opencode serve --service` on that machine and waits
+            // for the server's first answer (up to 30 s), so a false here means it really is not up.
+            val r = api.post("/watch/opencode", jsonOf("action" to "start")).obj
+            val up = r != null && r["running"].bool
+            android.util.Log.i("ocw", if (up) "OpenCode started on the PC by the watch" else "OpenCode did not start on the PC: ${r?.get("detail")}")
+            up
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An older gateway has no such route (404), a PC has none installed (501): nothing to retry for a while.
+            android.util.Log.i("ocw", "OpenCode start refused: ${describe(e)}")
+            false
+        }
+    }
 
     fun disconnect() {
         stateRetry?.cancel()

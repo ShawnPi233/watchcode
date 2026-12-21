@@ -29,12 +29,12 @@
 | 想做的事 | 手表上的位置 |
 | :--- | :--- |
 | 换一台电脑 | 工作台 →「另一台电脑」→ 选列表中的机器（显示「网关就绪」才可点） |
-| 启动电脑上的 OpenCode | 工作台 →「OpenCode」（只在它没在运行时出现；已经在跑时，工作台最下面一行淡字写着版本） |
+| 让电脑上的 OpenCode 自动就绪 | 设置 →「自动启动 OpenCode」（默认开）：连上电脑时发现它没在运行，就在那台电脑上启动并等着接上 |
 | 锁定电脑屏幕 | 工作台 →「锁定」 |
 | 唤醒已锁定的电脑 | 锁屏后原按钮变为「解锁」→ 唤醒到登录界面 |
 | 关闭电脑 | 工作台 →「关机」→ 确认页 |
 
-「OpenCode」对应网关的 `POST /watch/opencode {action:"start"}`：以你本人的身份执行 `opencode serve --service`（与桌面启动方式相同，端口和密码写进 `service.json`，网关随后照常找到它），并等它第一次应答后才报告结果。已在运行时按钮不出现，直接调用会复用现有进程；没装 OpenCode 的电脑返回「未安装」。日志在 `~/.local/state/opencode-watch/opencode-serve.log`。OpenCode 装在别处用 `OCW_OPENCODE_BIN` 指定；它的端口或注册文件不在默认位置时，用 `OCW_OPENCODE_PORT`、`OCW_OPENCODE_REG`（空值表示不读注册文件）告诉网关去哪找。
+这一步对应网关的 `POST /watch/opencode {action:"start"}`：以你本人的身份执行 `opencode serve --service`（与桌面启动方式相同，端口和密码写进 `service.json`，网关随后照常找到它），并等它第一次应答后才报告结果。已经在运行时不会重复启动；没装 OpenCode 的电脑返回「未安装」。工作台不再有这个按钮——OpenCode 在跑时，只在其列表最下面用一行淡字写出版本；手表每分钟最多自动尝试一次，设置关掉后完全不动它。日志在 `~/.local/state/opencode-watch/opencode-serve.log`。OpenCode 装在别处用 `OCW_OPENCODE_BIN` 指定；它的端口或注册文件不在默认位置时，用 `OCW_OPENCODE_PORT`、`OCW_OPENCODE_REG`（空值表示不读注册文件）告诉网关去哪找。
 
 电源按钮只在这台电脑明确回答支持时出现，由网关的 `GET /watch/power` 决定：
 

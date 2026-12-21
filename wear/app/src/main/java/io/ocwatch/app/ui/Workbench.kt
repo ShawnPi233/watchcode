@@ -625,9 +625,9 @@ fun WorkbenchScreen(sessionId: String?) {
     var idleMinutes by remember { mutableStateOf(0L) }
     // What this PC can do with its own power (both offered until it answers; the note says when it has not).
     val pcPower = rememberPcPower()
-    // Whether OpenCode runs there: the workbench's own screen is empty without it, so starting it belongs here.
-    var starting by remember { mutableStateOf(false) }
-    val pcOpencode = rememberPcOpencode(starting)
+    // Whether OpenCode runs there, only for the line at the foot of the screen: starting it is the setting's job
+    // (Settings → Start OpenCode), not a button here.
+    val pcOpencode = rememberPcOpencode()
     val ptyClosing = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val ptyRefused = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     // Terminals live per project directory: ask for every directory in use, not just the default one.
@@ -783,17 +783,8 @@ fun WorkbenchScreen(sessionId: String?) {
         // is one tap; shutting down is asked once more on a screen of its own (PowerOffScreen).
         // The PC's power is always offered: a PC that has not confirmed it (an older gateway, a moment offline) says so
         // underneath, and its refusal on tap says what to do — buttons that silently vanish read as "not supported".
-        if (pcPower.lock || pcPower.shutdown || (!pcOpencode.running && pcOpencode.startable)) item(key = "power") {
+        if (pcPower.lock || pcPower.shutdown) item(key = "power") {
             Row(morph(ctx.spec).fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                // OpenCode itself, only while it is not answering: once it runs, the bottom of this screen says so
-                // (a launcher is for starting something that is not up, not a badge that is always there).
-                if (!pcOpencode.running && pcOpencode.startable) {
-                    RoundAction(Ic.Prompt, size = 40.dp, label = "OpenCode", description = "Start OpenCode on the PC", container = T.c.accent.copy(alpha = 0.22f), tint = T.c.accent) {
-                        if (starting) return@RoundAction
-                        starting = true
-                        startOpencode(app) { starting = false }
-                    }
-                }
                 if (pcPower.lock) {
                     if (pcPower.locked && pcPower.unlock) {
                         RoundAction(Ic.Unlock, size = 40.dp, label = "Unlock", description = "Wake the locked PC to its sign-in screen", container = T.c.blue.copy(alpha = 0.22f), tint = T.c.blue) { unlockPc(app) }
@@ -1043,16 +1034,18 @@ fun WorkbenchScreen(sessionId: String?) {
             )
         }
         // OpenCode is up on the PC: said plainly at the end of the screen, where the rest of the PC's state is noted.
-        // As a mark and a word, not a sentence: it is a fact about the machine, not something to act on here.
+        // As a mark and a word, not a sentence: it is a fact about the machine, not something to act on here. Kept
+        // short (it wraps at large text sizes rather than being cut off): this line is about the PC this screen is.
         if (pcOpencode.running) item(key = "opencode-up") {
             Row(
-                morph(ctx.spec).fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
+                morph(ctx.spec).fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(5.dp).clip(CircleShape).background(T.c.green))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "OpenCode " + (pcOpencode.version.ifEmpty { "running" }) + " on the PC", style = T.t.tiny, color = T.c.faint, maxLines = 1,
+                    "OpenCode " + (pcOpencode.version.ifEmpty { "is" }) + " running", style = T.t.tiny, color = T.c.faint,
+                    textAlign = TextAlign.Center, maxLines = 2,
                 )
             }
         }

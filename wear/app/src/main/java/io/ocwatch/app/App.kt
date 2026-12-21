@@ -20,6 +20,7 @@ class UiSettings(private val prefs: Prefs) {
     var haptics by mutableStateOf(prefs.haptics)
     var keepAwake by mutableStateOf(prefs.keepAwake)
     var showThinking by mutableStateOf(prefs.showThinking)
+    var autoStart by mutableStateOf(prefs.autoStart)
     var mode by mutableStateOf(prefs.mode)
     var targetHost by mutableStateOf(prefs.targetHost)
     var targetName by mutableStateOf(prefs.targetName)
@@ -32,6 +33,7 @@ class UiSettings(private val prefs: Prefs) {
         prefs.haptics = haptics
         prefs.keepAwake = keepAwake
         prefs.showThinking = showThinking
+        prefs.autoStart = autoStart
         prefs.directory = directory
         prefs.language = language
         Haptics.enabled = haptics

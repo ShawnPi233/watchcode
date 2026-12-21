@@ -603,6 +603,15 @@ fun SettingsScreen() {
         item { Item("PC", sub = "${ui.targetName} · ${ui.targetHost}", icon = Ic.Computer, tint = T.c.green, modifier = morph(ctx.spec)) }
         if (ui.mode == "tailscale") item { Item("Tailscale", sub = listOf(node.user, node.ip, if (node.relay.isNotEmpty()) "Relay ${node.relay}" else "").filter { it.isNotEmpty() }.joinToString(" · "), icon = Ic.Mesh, tint = T.c.green, modifier = morph(ctx.spec)) }
         item { Item("Another PC", sub = "Pick a machine", icon = Ic.Refresh, tint = T.c.muted, modifier = morph(ctx.spec)) { nav.go("pcs") } }
+        // The PC's OpenCode is the thing this app talks to; when it is not running the watch is left with a gateway
+        // that answers and nothing behind it. Left on by default: the link starts it on that machine and connects.
+        item {
+            Toggle(
+                tr("Start OpenCode", "自动启动 OpenCode"),
+                ui.autoStart, morph(ctx.spec), icon = Ic.Prompt,
+                sub = tr("When it is not running on the PC, start it there and connect", "电脑上的 OpenCode 没在运行时，自动在那边启动并连上"),
+            ) { ui.autoStart = it; ui.save() }
+        }
         item { Item(if (ui.mode == "tailscale") "Switch to direct" else "Switch to Tailscale", icon = Ic.Link, tint = T.c.muted, modifier = morph(ctx.spec)) { app.switchMode(if (ui.mode == "tailscale") "direct" else "tailscale") } }
         if (ui.mode == "tailscale") item {
             Item(if (confirm) "Tap again to sign out" else "Sign out of Tailscale", icon = Ic.Power, tint = T.c.red, titleColor = T.c.red, modifier = morph(ctx.spec)) {
