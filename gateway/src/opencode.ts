@@ -15,9 +15,13 @@ import { dirname, join } from "node:path"
 const HOME = process.env.HOME ?? homedir()
 // Where `opencode serve --service` leaves the port and password the gateway reads (main.ts uses the same path).
 const CONFIG_JSON = process.env.OCW_OPENCODE_SERVICE ?? join(HOME, ".config/opencode/service.json")
-// OpenCode 2.x also registers the running service here (url, pid, password).
-const REG_JSON = join(process.env.XDG_STATE_HOME ?? join(HOME, ".local/state"), "opencode/service.json")
-const DEFAULT_PORT = 49374
+// OpenCode 2.x also registers the running service here (url, pid, password). OCW_OPENCODE_REG points elsewhere, and an
+// empty value reads no registration at all (a PC whose server runs outside this account's state folder).
+const REG_JSON = process.env.OCW_OPENCODE_REG !== undefined
+  ? String(process.env.OCW_OPENCODE_REG)
+  : join(process.env.XDG_STATE_HOME ?? join(HOME, ".local/state"), "opencode/service.json")
+// The port `serve --service` uses when nothing says otherwise; OCW_OPENCODE_PORT for a server someone runs elsewhere.
+const DEFAULT_PORT = Number(process.env.OCW_OPENCODE_PORT ?? 0) || 49374
 const START_TIMEOUT_MS = 30_000
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } })
@@ -34,7 +38,7 @@ function candidates(): { url: string; password: string }[] {
     const cfg = JSON.parse(readFileSync(CONFIG_JSON, "utf8"))
     if (cfg?.port) add(`http://127.0.0.1:${Number(cfg.port)}`, cfg.password)
   } catch {}
-  try {
+  if (REG_JSON) try {
     const reg = JSON.parse(readFileSync(REG_JSON, "utf8"))
     if (reg?.url) add(reg.url, reg.password)
   } catch {}
@@ -71,26 +75,25 @@ function findOpencode(): string | undefined {
   return undefined
 }
 
-function shellQuote(text: string) {
-  return `'${text.replace(/'/g, `'\\''`)}'`
-}
-
 /** Runs it the way a person at the desk would, with the gateway's own environment, and outlives this request. */
 function spawnService(bin: string): { ok: boolean; detail: string } {
   const log = join(process.env.XDG_STATE_HOME ?? join(HOME, ".local/state"), "opencode-watch", "opencode-serve.log")
   try {
     // The gateway's own state folder usually exists already; a fresh install may not have it yet.
     mkdirSync(dirname(log), { recursive: true, mode: 0o700 })
-    // setsid: its own session, so it is not taken down with whatever started it; nohup: no hang-up on a closed tty.
-      const line = `setsid sh -c ${shellQuote(`nohup ${shellQuote(bin)} serve --service >> ${shellQuote(log)} 2>&1 < /dev/null &`)} > /dev/null 2>&1`
     const fd = openSync(log, "a")
+    // Spawned straight (no shell in between, so nothing of its quoting can go wrong), in a session of its own
+    // (`setsid`): a server started from a watch must not be taken down with the gateway or a closed terminal.
+    let p
     try {
-      const p = Bun.spawn(["sh", "-c", line], { stdout: fd, stderr: fd, stdin: "ignore", cwd: HOME })
-      p.unref()
-    } finally {
-      // Bun copies the descriptor into the child; ours can go at once.
-      try { closeSync(fd) } catch {}
+      p = Bun.spawn(["setsid", bin, "serve", "--service"], { stdout: fd, stderr: fd, stdin: "ignore", cwd: HOME })
+    } catch {
+      // No setsid (a small system): the child still gets no controlling terminal through this spawn.
+      p = Bun.spawn([bin, "serve", "--service"], { stdout: fd, stderr: fd, stdin: "ignore", cwd: HOME })
     }
+    try { closeSync(fd) } catch {}
+    p.unref()
+    console.log(new Date().toISOString(), "opencode serve started", { bin, pid: p.pid })
     return { ok: true, detail: "" }
   } catch (err) {
     return { ok: false, detail: String(err) }

@@ -34,7 +34,7 @@
 | 唤醒已锁定的电脑 | 锁屏后原按钮变为「解锁」→ 唤醒到登录界面 |
 | 关闭电脑 | 工作台 →「关机」→ 确认页 |
 
-「OpenCode」对应网关的 `POST /watch/opencode {action:"start"}`：以你本人的身份执行 `opencode serve --service`（与桌面启动方式相同，端口和密码写进 `service.json`，网关随后照常找到它），并等它第一次应答后才报告结果。已在运行时按钮不出现，直接调用会复用现有进程；没装 OpenCode 的电脑返回「未安装」。日志在 `~/.local/state/opencode-watch/opencode-serve.log`。
+「OpenCode」对应网关的 `POST /watch/opencode {action:"start"}`：以你本人的身份执行 `opencode serve --service`（与桌面启动方式相同，端口和密码写进 `service.json`，网关随后照常找到它），并等它第一次应答后才报告结果。已在运行时按钮不出现，直接调用会复用现有进程；没装 OpenCode 的电脑返回「未安装」。日志在 `~/.local/state/opencode-watch/opencode-serve.log`。OpenCode 装在别处用 `OCW_OPENCODE_BIN` 指定；它的端口或注册文件不在默认位置时，用 `OCW_OPENCODE_PORT`、`OCW_OPENCODE_REG`（空值表示不读注册文件）告诉网关去哪找。
 
 电源按钮只在这台电脑明确回答支持时出现，由网关的 `GET /watch/power` 决定：
 
