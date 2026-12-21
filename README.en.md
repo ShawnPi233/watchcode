@@ -29,9 +29,12 @@ These watch screenshots use the prefilled sample `Review the login tests.` Selec
 | What you want | On the watch |
 | :--- | :--- |
 | Use another PC | Workbench → "Another PC" → pick a machine ("gateway ready" ones only) |
+| Start OpenCode on the PC | Workbench → "OpenCode" (shown only while it is not running) |
 | Lock its screen | Workbench → "Lock" |
 | Wake a locked PC | After locking, the same button becomes "Unlock" → wake to the sign-in screen |
 | Shut it down | Workbench → "Shut down" → the confirmation page |
+
+"OpenCode" is `POST /watch/opencode {action:"start"}` on the gateway: it runs `opencode serve --service` as you, the way the desktop would (port and password registered in `service.json`, which the gateway reads as usual), and answers only after the server has responded. The button is absent while it runs; calling the route anyway reuses the live process. A PC without OpenCode installed answers "not installed". The server's log is `~/.local/state/opencode-watch/opencode-serve.log`.
 
 The power buttons appear only when that PC says it can (`GET /watch/power` on the gateway):
 

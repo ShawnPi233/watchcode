@@ -27,6 +27,7 @@ import { mediaRoute, MEDIA_DIR } from "./media"
 import { desktopRoute } from "./desktop"
 import { usageRoute } from "./usage"
 import { powerRoute } from "./power"
+import { opencodeRoute } from "./opencode"
 
 export const VERSION = "0.1.0"
 
@@ -1376,6 +1377,12 @@ async function handle(req: Request, server: Server): Promise<Response | undefine
   // The windows open on the PC's desktop (desktop.ts): every one, for 工作台.
   if (path.startsWith("/watch/desktop/")) {
     const r = await desktopRoute(path, req)
+    if (r) return r
+  }
+
+  // OpenCode itself (opencode.ts): whether it runs, and starting it — the workbench's button.
+  if (path === "/watch/opencode") {
+    const r = await opencodeRoute(path, req)
     if (r) return r
   }
 

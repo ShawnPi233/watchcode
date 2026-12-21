@@ -625,6 +625,9 @@ fun WorkbenchScreen(sessionId: String?) {
     var idleMinutes by remember { mutableStateOf(0L) }
     // What this PC can do with its own power (both offered until it answers; the note says when it has not).
     val pcPower = rememberPcPower()
+    // Whether OpenCode runs there: the workbench's own screen is empty without it, so starting it belongs here.
+    var starting by remember { mutableStateOf(false) }
+    val pcOpencode = rememberPcOpencode(starting)
     val ptyClosing = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val ptyRefused = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     // Terminals live per project directory: ask for every directory in use, not just the default one.
@@ -780,8 +783,16 @@ fun WorkbenchScreen(sessionId: String?) {
         // is one tap; shutting down is asked once more on a screen of its own (PowerOffScreen).
         // The PC's power is always offered: a PC that has not confirmed it (an older gateway, a moment offline) says so
         // underneath, and its refusal on tap says what to do — buttons that silently vanish read as "not supported".
-        if (pcPower.lock || pcPower.shutdown) item(key = "power") {
+        if (pcPower.lock || pcPower.shutdown || (!pcOpencode.running && pcOpencode.startable)) item(key = "power") {
             Row(morph(ctx.spec).fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                // OpenCode itself: only while it is not answering (once it runs, its windows are the list below).
+                if (!pcOpencode.running && pcOpencode.startable) {
+                    RoundAction(Ic.Prompt, size = 40.dp, label = "OpenCode", description = "Start OpenCode on the PC", container = T.c.accent.copy(alpha = 0.22f), tint = T.c.accent) {
+                        if (starting) return@RoundAction
+                        starting = true
+                        startOpencode(app) { starting = false }
+                    }
+                }
                 if (pcPower.lock) {
                     if (pcPower.locked && pcPower.unlock) {
                         RoundAction(Ic.Unlock, size = 40.dp, label = "Unlock", description = "Wake the locked PC to its sign-in screen", container = T.c.blue.copy(alpha = 0.22f), tint = T.c.blue) { unlockPc(app) }
